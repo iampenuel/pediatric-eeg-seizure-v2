@@ -20,3 +20,25 @@ build/
 .env
 .env.*
 !.env.example
+
+# Local development and private research outputs
+.ipynb_checkpoints/
+*.executed.ipynb
+*.private.ipynb
+*.pt.part
+*.pth
+*.ckpt
+*.safetensors
+*.key
+*.pem
+*.receipt.json
+*.zip
+*.log
+kaggle.json
+**/.kaggle/
+**/.ipython/
+/private/
+/research_reports/
+/notebook-output/
+/checkpoints/
+/caches/
