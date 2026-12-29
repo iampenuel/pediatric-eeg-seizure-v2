@@ -1,12 +1,56 @@
-# Pediatric EEG · Research Explorer
+# Pediatric EEG Seizure Detection V2
 
-**How well can a compact seizure detector generalize to a patient it has never encountered?**
+**Independent Research Project**
 
-V2 studies that question using original CHB-MIT EDF recordings, a frozen patient-independent split, a V1-style CNN, and one compact residual CNN. A browser demo makes both successful predictions and failure examples inspectable.
+How well can a compact convolutional network detect seizure windows in scalp EEG from people it has never encountered? Individual differences and rare seizure windows make this question easy to misread. A high pooled accuracy can coexist with many missed seizures and false alarms.
 
-**Status:** the frozen full-cohort experiment and [public inference demo](https://pediatric-eeg-seizure-v2.onrender.com/) are complete and verified. Both models were trained and frozen before held-out evaluation. After the first evaluation artifacts were lost with an expired Colab runtime, the reports and demo were **regenerated on 2026-10-02 from the original frozen models and protocol**. No weights, scaler, threshold, split, preprocessing, architecture, hyperparameters, or model-selection decision changed. Every source/cache/manifest equivalence check passed before evaluation. Final artifacts were downloaded and hash-verified locally before website integration. The compact verified deployment bundle is published as [GitHub Release v2.0.0](https://github.com/iampenuel/pediatric-eeg-seizure-v2/releases/tag/v2.0.0). The [public Render service](https://pediatric-eeg-seizure-v2.onrender.com/) passed real-artifact API and browser verification on 2026-10-02.
+This project uses the [CHB-MIT Scalp EEG Database, version 1.0.0](https://physionet.org/content/chbmit/1.0.0/). The [public demo](https://pediatric-eeg-seizure-v2.onrender.com/) shows real examples, including errors. It is an educational research prototype. Do not use it for diagnosis or clinical decisions. Sigmoid outputs are uncalibrated scores.
 
-[Try the public demo](https://pediatric-eeg-seizure-v2.onrender.com/) · [Verified release](https://github.com/iampenuel/pediatric-eeg-seizure-v2/releases/tag/v2.0.0) · [Open the full-cohort Colab workflow](https://colab.research.google.com/github/iampenuel/pediatric-eeg-seizure-v2/blob/main/notebooks/colab_full_cohort.ipynb) · [Original V1](https://github.com/iampenuel/pediatric-seizure-cnn) · [PhysioNet source](https://physionet.org/content/chbmit/1.0.0/)
+| Study | Design | Status |
+|---|---|---|
+| Original V2 | One fixed split of 23 canonical individuals into 15 training, four validation and four test individuals | Complete. [Verified results](#verified-frozen-results) and [deployment release](https://github.com/iampenuel/pediatric-eeg-seizure-v2/releases/tag/v2.0.0) |
+| Phase 2 | Five patient-independent outer folds across the 19 development individuals, with internal validation in every fold | Two of ten training runs complete. The original four test individuals remain separate. Comparative evaluation is closed. |
+
+## Architectures and current comparison
+
+Both [custom 1D models](src/seizure_v2/models/networks.py) receive 18 channels × 2,048 samples and return one logit per window. Neither uses pretrained weights.
+
+- **V1CNN** has 47,393 trainable parameters. It combines three temporal convolutions, two max pools, global averaging and a dense classifier.
+- **ResidualCNN** has 245,121 trainable parameters. A convolutional stem feeds three residual blocks with batch normalization. Projection shortcuts match changes in channel count and stride. Global averaging feeds a dropout and linear head.
+
+Phase 2 keeps the same patient assignments across architectures. Every run starts independently. Training patients alone determine normalization and positive class weight. Internal-validation patient-macro average precision selects the checkpoint. The threshold uses internal-validation patient-macro F1. All ten selections must be verified before opening outer evaluation. The planned comparison pairs models by individual and reports event sensitivity alongside false alarms per hour, with window average precision as a secondary outcome.
+
+The comparison is in progress. The public repository contains the model code, original workflow and synthetic development tools. Reproducing the ongoing campaign also requires the separately maintained protocol, split records, execution environment and signed recovery artifacts. No private data or credentials are needed for the examples below.
+
+## Start with synthetic data
+
+Use Python 3.12 and a fresh virtual environment. From the repository root, run
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[data,train,lab,test]'
+python -m ipykernel install --user --name eeg-v2-dev --display-name "EEG V2 development"
+python -m jupyterlab --ServerApp.ip=127.0.0.1 --ServerApp.allow_remote_access=False
+```
+
+Choose the EEG kernel. Keep Jupyter authentication enabled. Open [00 · Environment](notebooks/00_environment_check.ipynb), [01 · Data readiness](notebooks/01_development_data_readiness.ipynb), [02 · CNN benchmarks](notebooks/02_cnn_benchmarks.ipynb), [03 · Kaggle preflight](notebooks/03_kaggle_gpu_preflight.ipynb) and [04 · Campaign estimates](notebooks/04_compute_campaign_assessment.ipynb) in order or independently. Each starts without a dataset download. The preflight defaults to inspection only.
+
+For a short CPU benchmark and the focused synthetic tests, run
+
+```bash
+python -m seizure_v2.development.benchmark baseline --device cpu
+python -m seizure_v2.development.benchmark residual --device cpu
+python -m pytest -q tests/test_development.py
+```
+
+Native Apple MPS can be selected with `--device mps` when fallback is disabled. Both models passed local CPU and MPS smoke tests on Apple silicon at batch size two, including checkpoint restoration. This measures implementation cost. It cannot establish clinical performance or scientific equivalence across devices. The local environment is a development environment. [Cloud and recovery notes](docs/portable-development.md) describe the CUDA requirements, untested live handoff and cache limitations.
+
+## Original V2 experiment
+
+The frozen full-cohort experiment and [public inference demo](https://pediatric-eeg-seizure-v2.onrender.com/) are complete and verified. Both models were trained and frozen before held-out evaluation. After the first evaluation artifacts were lost with an expired Colab runtime, the reports and demo were **regenerated on 2026-10-02 from the original frozen models and protocol**. No weights, scaler, threshold, split, preprocessing, architecture, hyperparameters, or model-selection decision changed. Every source/cache/manifest equivalence check passed before evaluation. Final artifacts were downloaded and hash-verified locally before website integration. The compact verified deployment bundle is published as [GitHub Release v2.0.0](https://github.com/iampenuel/pediatric-eeg-seizure-v2/releases/tag/v2.0.0). The [public Render service](https://pediatric-eeg-seizure-v2.onrender.com/) passed real-artifact API and browser verification on 2026-10-02.
+
+[Try the public demo](https://pediatric-eeg-seizure-v2.onrender.com/) · [Verified release](https://github.com/iampenuel/pediatric-eeg-seizure-v2/releases/tag/v2.0.0) · [Historical fixed-split notebook](https://colab.research.google.com/github/iampenuel/pediatric-eeg-seizure-v2/blob/main/notebooks/colab_full_cohort.ipynb) · [Original V1](https://github.com/iampenuel/pediatric-seizure-cnn) · [PhysioNet source](https://physionet.org/content/chbmit/1.0.0/)
 
 ## What changed from V1
 
@@ -14,7 +58,7 @@ V1 deployed a Keras CNN over processed 8-second windows using Streamlit. Its pub
 
 V2 preserves provenance from the source recording to each window, separates individuals across train/validation/test, fits normalization on training data only, and freezes model selection and thresholds before testing. The new interface uses FastAPI and a small static frontend, with ONNX Runtime inference.
 
-## Frozen protocol
+## Original fixed-split protocol
 
 | Partition | Cases | Unique individuals |
 |---|---|---:|
@@ -99,7 +143,9 @@ Frozen experiment / evaluation code: `a20161cfecf112a874800c6a5bea4b314ccd6d71`.
 
 For evaluation-only recovery, verify every recovery member first, restore into a new runtime directory, check out the recorded revision and matching environment, rebuild runtime-only caches, and require identical source/cache/metadata/window/split/config/scaler/checkpoint hashes and counts before `seizure-v2 evaluate`. The orchestration and equivalence receipt are preserved under `recovery/full-seed42/`. Do not run training, freezing, scaler fitting, or threshold selection to reproduce these reports.
 
-## Verified local data quickstart
+## Original data workflow
+
+The commands in this section download real development recordings or operate on separately prepared artifacts. Review storage, permissions and intended scope first. The historical full-cohort workflow is separate from the synthetic notebook series.
 
 Use Python 3.12 on macOS or Linux. Raw data and generated artifacts are ignored by Git.
 
